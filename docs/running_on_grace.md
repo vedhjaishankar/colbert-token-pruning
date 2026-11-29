@@ -72,7 +72,7 @@ srun --partition=short --ntasks=1 --cpus-per-task=4 --mem=8G --time=00:20:00 bas
 - GPU partition: `gpu` (A100 40 GB). CPU partitions: `short` (2 h limit), `medium` (1 day).
 - Scratch is not backed up. Copy anything you need to keep elsewhere.
 
-## Timings from the original run
+## Timings
 
 **Original run: all seven keep ratios, encoding caches already on disk.**
 
