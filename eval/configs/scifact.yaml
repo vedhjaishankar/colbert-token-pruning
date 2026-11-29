@@ -1,0 +1,30 @@
+# Template config for a second dataset (SciFact). Not used for the NFCorpus results.
+# Paths are under ${WORK_DIR}; see the README for every key.
+dataset: scifact
+
+paths:
+  embeddings: ${WORK_DIR}/embeddings/scifact
+  qrels: ${WORK_DIR}/data/scifact/qrels/test.tsv
+  test_queries: ${WORK_DIR}/data/scifact/splits/test_queries.txt
+  train_queries: ${WORK_DIR}/data/scifact/splits/train_queries.txt
+  candidates: null          # null = score every document (exhaustive)
+
+budgets: [0.75, 0.5, 0.25, 0.125]
+
+budget_rule:
+  type: per_doc_fraction    # decided: ceil(fraction x tokens), minimum 1
+  rounding: ceil
+  min_keep: 1
+
+scoring:
+  run_depth: 100
+  batch_size: 32
+  bytes_per_value: 2
+  sim_block_mb: 128         # memory/speed knob only; does not change results
+
+analysis:
+  reference_method: voronoi
+  primary: {method: ours, reference: voronoi, budget: 0.25, metric: "ndcg@10"}
+  bootstrap_samples: 10000
+  seed: 0
+  tie_tolerance: 1.0e-9

@@ -1,0 +1,12 @@
+# Lint/format settings for the eval pipeline and scripts. pruning/ keeps its original
+# style and is not linted. Tests run per folder (see the README):
+#   (cd pruning && python -m pytest -q tests)   and   (cd eval && python -m pytest -q)
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# eval/ is an import root (its scripts import evalkit, adapters, scripts and tests directly).
+src = [".", "eval"]
+extend-exclude = ["pruning", "work"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

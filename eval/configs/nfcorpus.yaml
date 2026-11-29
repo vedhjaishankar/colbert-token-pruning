@@ -1,0 +1,37 @@
+# Dataset config for BEIR NFCorpus, embedded and pruned by pruning/ (apvp; PyLate 1.6.0,
+# lightonai/colbertv2.0). Every path is under ${WORK_DIR}, which must be set before any
+# eval command runs (scripts/reproduce_nfcorpus.sh sets it to <repo>/work by default).
+dataset: nfcorpus
+
+paths:
+  embeddings: ${WORK_DIR}/embeddings/nfcorpus             # written by adapters/export_apvp.py
+  qrels: ${WORK_DIR}/data/nfcorpus/qrels/test.tsv          # unmodified BEIR download
+  # BEIR test split. Training is train + dev: apvp builds protection from train
+  # queries and picks eps on dev, so both count as seen (scripts/make_splits.py).
+  test_queries: ${WORK_DIR}/splits/nfcorpus/test_queries.txt
+  train_queries: ${WORK_DIR}/splits/nfcorpus/train_queries.txt
+  candidates: null          # null = score every document (exhaustive)
+  keeps: ${WORK_DIR}/keeps
+  runs: ${WORK_DIR}/runs
+  results: ${WORK_DIR}/results
+
+budgets: [0.03, 0.05, 0.1, 0.15, 0.25, 0.5, 0.75]
+
+budget_rule:
+  type: per_doc_fraction    # ceil(fraction x tokens), minimum 1 (same rule as pruning/apvp/run.py)
+  rounding: ceil
+  min_keep: 1
+
+scoring:
+  run_depth: 100
+  batch_size: 32
+  bytes_per_value: 2
+  sim_block_mb: 128         # memory/speed knob only; does not change results
+
+analysis:
+  reference_method: voronoi
+  # Fixed by the submitted proposal; other budgets are reported as exploratory.
+  primary: {method: apvp, reference: voronoi, budget: 0.25, metric: "ndcg@10"}
+  bootstrap_samples: 10000
+  seed: 0
+  tie_tolerance: 1.0e-9

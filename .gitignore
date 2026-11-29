@@ -1,0 +1,12 @@
+# Everything a reproduction downloads or writes goes under work/ (or $WORK_DIR).
+work/
+# apvp's own defaults when run by hand from pruning/
+pruning/data/
+pruning/cache/
+pruning/results/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.tmp

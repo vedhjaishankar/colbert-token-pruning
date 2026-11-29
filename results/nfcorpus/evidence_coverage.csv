@@ -1,0 +1,36 @@
+budget,group,n_queries,mean_diff,ci_low,ci_high,wins,losses,ties
+0.03,all test queries,323,0.010942,-0.007581,0.029196,108.000000,83.000000,132.000000
+0.03,any relevant doc has evidence,323,0.010942,-0.007581,0.029196,108.000000,83.000000,132.000000
+0.03,no relevant doc has evidence,0,,,,,,
+0.03,every relevant doc has evidence (supplementary),315,0.012647,-0.006292,0.031100,106.000000,81.000000,128.000000
+0.03,some relevant doc lacks evidence (supplementary),8,-0.056207,-0.216159,0.063310,2.000000,2.000000,4.000000
+0.05,all test queries,323,0.000062,-0.015914,0.015368,90.000000,95.000000,138.000000
+0.05,any relevant doc has evidence,323,0.000062,-0.015914,0.015368,90.000000,95.000000,138.000000
+0.05,no relevant doc has evidence,0,,,,,,
+0.05,every relevant doc has evidence (supplementary),315,-0.000036,-0.017086,0.016019,89.000000,92.000000,134.000000
+0.05,some relevant doc lacks evidence (supplementary),8,0.003909,-0.025563,0.045133,1.000000,3.000000,4.000000
+0.1,all test queries,323,0.006699,-0.003874,0.017325,95.000000,68.000000,160.000000
+0.1,any relevant doc has evidence,323,0.006699,-0.003874,0.017325,95.000000,68.000000,160.000000
+0.1,no relevant doc has evidence,0,,,,,,
+0.1,every relevant doc has evidence (supplementary),315,0.006310,-0.004680,0.017132,92.000000,67.000000,156.000000
+0.1,some relevant doc lacks evidence (supplementary),8,0.022012,-0.011463,0.058812,3.000000,1.000000,4.000000
+0.15,all test queries,323,0.007569,-0.000517,0.015727,88.000000,65.000000,170.000000
+0.15,any relevant doc has evidence,323,0.007569,-0.000517,0.015727,88.000000,65.000000,170.000000
+0.15,no relevant doc has evidence,0,,,,,,
+0.15,every relevant doc has evidence (supplementary),315,0.007385,-0.000716,0.015621,87.000000,63.000000,165.000000
+0.15,some relevant doc lacks evidence (supplementary),8,0.014808,-0.010670,0.056767,1.000000,2.000000,5.000000
+0.25,all test queries,323,0.002401,-0.001561,0.006410,66.000000,50.000000,207.000000
+0.25,any relevant doc has evidence,323,0.002401,-0.001561,0.006410,66.000000,50.000000,207.000000
+0.25,no relevant doc has evidence,0,,,,,,
+0.25,every relevant doc has evidence (supplementary),315,0.002325,-0.001832,0.006509,64.000000,50.000000,201.000000
+0.25,some relevant doc lacks evidence (supplementary),8,0.005392,0.000000,0.015031,2.000000,0.000000,6.000000
+0.5,all test queries,323,0.000220,-0.001604,0.002243,25.000000,25.000000,273.000000
+0.5,any relevant doc has evidence,323,0.000220,-0.001604,0.002243,25.000000,25.000000,273.000000
+0.5,no relevant doc has evidence,0,,,,,,
+0.5,every relevant doc has evidence (supplementary),315,0.000297,-0.001548,0.002319,25.000000,24.000000,266.000000
+0.5,some relevant doc lacks evidence (supplementary),8,-0.002807,-0.008421,0.000000,0.000000,1.000000,7.000000
+0.75,all test queries,323,0.000168,-0.000094,0.000617,3.000000,3.000000,317.000000
+0.75,any relevant doc has evidence,323,0.000168,-0.000094,0.000617,3.000000,3.000000,317.000000
+0.75,no relevant doc has evidence,0,,,,,,
+0.75,every relevant doc has evidence (supplementary),315,0.000172,-0.000100,0.000627,3.000000,3.000000,309.000000
+0.75,some relevant doc lacks evidence (supplementary),8,0.000000,0.000000,0.000000,0.000000,0.000000,8.000000
