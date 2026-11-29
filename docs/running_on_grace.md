@@ -74,4 +74,24 @@ srun --partition=short --ntasks=1 --cpus-per-task=4 --mem=8G --time=00:20:00 bas
 
 ## Timings from the original run
 
-TIMINGS_PLACEHOLDER
+**Original run: all seven keep ratios, encoding caches already on disk.**
+
+| Step | Resources | Wall clock |
+|---|---|---|
+| `prune` | 1 A100, 8 CPUs | 15 min 36 s (peak memory 7.2 GB) |
+| `prune` breakdown: Voronoi pruning | | 41 s |
+| `prune` breakdown: APVP pruning at ε = 0.05 / 0.1 / 0.2 | | 126 / 116 / 97 s |
+| `select` to `figures` | 4 CPUs | 14 min 25 s (peak memory 0.5 GB) |
+| per scoring run | | 5–24 s, growing with the keep ratio; the full model takes 31 s |
+
+**Verification run from a fresh clone: `KEEP_RATIOS=0.25`, nothing cached.**
+
+| Step | Where | Wall clock |
+|---|---|---|
+| `download` | login node | 12 s |
+| `prune`, including encoding from scratch | GPU node | about 6 min |
+| `select` to `figures` | CPU node | 2 min 40 s |
+
+The fresh encoding caches were byte-identical to the original run's. The 0.25 results
+matched the committed `results/nfcorpus/` exactly, except the `apvp_random` baseline
+(see the README's note on running a subset of keep ratios).

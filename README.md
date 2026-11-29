@@ -157,6 +157,15 @@ select`. Settings come from environment variables:
 Set `HF_HOME` to choose where the model weights are cached (Hugging Face's default is
 `~/.cache/huggingface`).
 
+**Running a subset of keep ratios.** A run with `KEEP_RATIOS=0.25` reproduces the
+committed numbers exactly for every method except `apvp_random`, the pruning code's own
+random baseline.
+- That baseline draws each document's samples for all requested ratios from one random
+  generator, in order. So a ratio's sample depends on which other ratios ran in the same
+  call.
+- Only the full ratio list reproduces its committed numbers.
+- The primary comparison doesn't involve it.
+
 ### Stage by stage
 
 These are exactly the commands the script runs, with `WORK_DIR` exported as an absolute
