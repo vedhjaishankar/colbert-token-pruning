@@ -1,6 +1,8 @@
 """Pick APVP's eps (and delta) per keep ratio by DEV nDCG@10 only, before any eval step.
 
-    python scripts/select_epsilon.py <apvp out dir> <choices.json> <epsilon_selection.md>
+    python scripts/select_epsilon.py <apvp out dir> <choices.json> <epsilon_selection.md> [label]
+
+`label` names the dataset in the Markdown title (default: NFCorpus).
 
 This is the same rule pruning/apvp/run.py uses for its own summary ("APVP params selected
 on dev"). scripts/reproduce_nfcorpus.sh runs it between pruning and evaluation, and the
@@ -20,6 +22,7 @@ import sys
 from pathlib import Path
 
 out_dir, choices_path, md_path = sys.argv[1:4]
+label = sys.argv[4] if len(sys.argv) > 4 else "NFCorpus"
 DEV = "dev/ndcg@10"
 
 rows = []
@@ -75,7 +78,7 @@ Path(choices_path).write_text(json.dumps(choices, indent=1, sort_keys=True))
 
 eps_cols = [f"ε={e} (δ={d})" for e, d in eps_order]
 lines = [
-    "# APVP ε selection for the NFCorpus run",
+    f"# APVP ε selection for the {label} run",
     "",
     "ε (with δ = 0.05, k = 3) is chosen per keep ratio by **dev nDCG@10 only**; test",
     "numbers were not read when choosing. The rule is apvp's own (`pruning/apvp/run.py`):",

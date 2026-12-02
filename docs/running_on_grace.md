@@ -95,3 +95,45 @@ srun --partition=short --ntasks=1 --cpus-per-task=4 --mem=8G --time=00:20:00 bas
 The fresh encoding caches were byte-identical to the original run's. The 0.25 results
 matched the committed `results/nfcorpus/` exactly, except the `apvp_random` baseline
 (see the README's note on running a subset of keep ratios).
+
+## HotpotQA (1M-document subset)
+
+The HotpotQA run is too long for interactive `srun`, so `scripts/submit_hotpotqa_grace.sh`
+submits it as five chained Slurm jobs. Each job starts only if the one before it
+succeeded. Download first, on the login node:
+
+```bash
+export WORK_DIR=$SCRATCH/hotpotqa-work
+PYTHON=$PY SUBSET=1m bash scripts/reproduce_hotpotqa.sh download   # ~2 min, 2.1 GB corpus
+PYTHON=$PY SUBSET=1m bash scripts/submit_hotpotqa_grace.sh
+```
+
+Logs go to `$WORK_DIR/hotpotqa_1m/slurm/`. `SUBSET=pilot` (200 test queries, 20K documents)
+runs the same chain in under 30 minutes and is a cheap end-to-end check.
+
+**Checking the subset.** The build is deterministic (seed 0). After the `build` job, the
+`id_digests` in `$WORK_DIR/data/hotpotqa_1m/manifest.json` must equal those in the
+committed `results/hotpotqa_1m/subset_manifest.json`, and `ids/test.txt` and `ids/dev.txt`
+must equal the committed `test_queries.txt` and `dev_queries.txt`.
+
+**Timings and cost, 1M run** (1,900 test queries, 1,000 dev, 1,000,000 documents,
+59.5M vectors):
+
+| Job | Resources | Wall clock |
+|---|---|---|
+| `build` | 4 CPUs | 54 s |
+| `gpu`: encode 1M documents, Voronoi + APVP at 0.25, dev only (choosing ε) | 1 A100, 16 CPUs | 86 min (Voronoi 38 min; APVP ~1.5 min per ε) |
+| `gpu`: final pruning at 7 ratios, dev + test scoring, import | | about 1 h 50 min |
+| `score-full`: the unpruned model | 8 CPUs, 96 GB | 5 h 34 min |
+| `score`: 14 pruned runs in parallel | 8 CPUs each | 1 h 21 min (0.03) to 4 h 06 min (0.75) |
+| `report`: evaluate, crosscheck, figures | 8 CPUs | about 2 min |
+
+The whole run used about 520 SUs. An A100 hour costs about 60 SUs, a CPU core-hour 1 SU.
+Eval's exact CPU scoring dominates the CPU cost. Wall clock end to end is about 13 h if
+the queue is quiet.
+
+Two things the scripts handle that a hand-run would trip over:
+- Compute nodes have no internet, so the pruning stages set `HF_HUB_OFFLINE=1` and use the
+  weights cached by `download`.
+- `score.py` needs the unpruned model's run before it scores any pruned method, so
+  `score-full` runs before the array of pruned runs.

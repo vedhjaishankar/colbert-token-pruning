@@ -52,6 +52,11 @@ def _prune_one(i: int):
         out = {r: res[t] for r, t in tmap.items()}
     elif method == "apvp":
         ctx = g["contexts"][i]
+        vk = g.get("voronoi_kept")
+        if ctx is None and vk is not None:
+            # No training evidence -> P = {} -> Algorithm 1 is plain Voronoi pruning, so the
+            # keep-set is identical to the voronoi run's; reuse it instead of recomputing.
+            return i, {r: vk[i][r] for r in tmap}, st
         res = adaptive_protection_prune(D, list(tmap.values()), g["Z"], ctx, eps=p["eps"], k=p["k"], delta=p["delta"])
         for r, t in tmap.items():
             out[r] = res[t].kept
@@ -140,6 +145,8 @@ def main(argv=None):
     ap.add_argument("--train-eval-sample", type=int, default=300, help="in-sample train queries to evaluate (0=off)")
     ap.add_argument("--n-jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--no-reuse-voronoi", action="store_true",
+                    help="recompute APVP on documents without evidence instead of reusing voronoi's keep-sets")
     args = ap.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     t_start = time.time()
@@ -237,6 +244,8 @@ def main(argv=None):
         kept_all, pstats = prune_corpus(name, params, args.keep_ratios, args.n_jobs)
         prune_s = time.time() - t0
         print(f"[{name} {params}] pruned in {prune_s:.1f}s")
+        if name == "voronoi" and not args.no_reuse_voronoi:
+            _G["voronoi_kept"] = kept_all
         # A sweep has several apvp configs; name each so their keep-files don't overwrite.
         keep_name = f"apvp_eps{params['eps']}_delta{params['delta']}" if name == "apvp" and n_apvp > 1 else name
         if name == "pool":

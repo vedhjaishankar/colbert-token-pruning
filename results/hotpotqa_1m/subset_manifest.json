@@ -1,0 +1,77 @@
+{
+ "evidence": {
+  "filler_share_pct": 1.8817052910201897,
+  "full": {
+   "docs_with_evidence": 101307,
+   "n_docs": 5233329,
+   "share_with_evidence_pct": 1.9358041506658572,
+   "test_relevant_docs": 13783,
+   "test_relevant_with_evidence_pct": 58.07153740114634
+  },
+  "full_non_required_share_pct": 1.8739049902126999,
+  "subset": {
+   "docs_with_evidence": 22056,
+   "n_docs": 1000000,
+   "share_with_evidence_pct": 2.2056,
+   "test_relevant_docs": 3727,
+   "test_relevant_with_evidence_pct": 59.511671585725786
+  }
+ },
+ "id_digests": {
+  "dev": "b0c7b524f4e8ea52",
+  "docs": "d2e1fac2d5425d97",
+  "test": "5e0eb852a0bbfe20",
+  "train": "4871ebb224afe091"
+ },
+ "seed": 0,
+ "sizes": {
+  "dev": 1000,
+  "docs": 1000000,
+  "filler_docs": 994364,
+  "required_docs": 5636,
+  "test": 1900,
+  "train": 34752
+ },
+ "source": "hotpotqa",
+ "strata": {
+  "dev": {
+   "0": {
+    "exact_share": 196.8055810537911,
+    "population": 1072,
+    "sampled": 197
+   },
+   "1": {
+    "exact_share": 401.87259041674315,
+    "population": 2189,
+    "sampled": 402
+   },
+   "2": {
+    "exact_share": 401.32182852946573,
+    "population": 2186,
+    "sampled": 401
+   }
+  },
+  "test": {
+   "0": {
+    "exact_share": 381.5395003376097,
+    "population": 1487,
+    "sampled": 381
+   },
+   "1": {
+    "exact_share": 756.6644159351789,
+    "population": 2949,
+    "sampled": 757
+   },
+   "2": {
+    "exact_share": 761.7960837272113,
+    "population": 2969,
+    "sampled": 762
+   }
+  }
+ },
+ "test_stratum_counts_subset": {
+  "0": 381,
+  "1": 757,
+  "2": 762
+ }
+}

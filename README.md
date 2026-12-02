@@ -4,11 +4,15 @@ CSCE 670 group project. We prune ColBERTv2's per-token document vectors and ask 
 using training queries to decide *which* tokens to keep beats a strong query-agnostic
 method, Voronoi Pruning, at the same storage budget. Everything here (the pruning code,
 the evaluation pipeline, the exact commands, and the results) reproduces the reported
-numbers on BEIR NFCorpus.
+numbers on BEIR NFCorpus and on a 1M-document subset of BEIR HotpotQA.
 
-**Result in one line:** at 25% of tokens, APVP − Voronoi = **+0.0024 nDCG@10, 95% CI
-[−0.0016, +0.0064]** on 323 test queries. That's inconclusive. Both pruned methods match
-full ColBERT (0.3441) at that budget. See [Results](#results).
+**Results in two lines,** APVP − Voronoi at 25% of tokens, nDCG@10:
+- **NFCorpus** (323 test queries, 98.8% of documents have training queries):
+  **+0.0024, 95% CI [−0.0016, +0.0064]**. Inconclusive; both match full ColBERT.
+- **HotpotQA 1M** (1,900 test queries, 2.2% of documents have training queries):
+  **+0.0311, 95% CI [+0.0239, +0.0380]**. APVP is better, at every budget, but the gain
+  comes entirely from queries whose relevant documents had training queries, and queries
+  without them get slightly worse. See [Results](#results).
 
 ## Contents
 
@@ -87,7 +91,15 @@ before any test evaluation (`scripts/select_epsilon.py`,
 - **Dev:** 324 queries, used only to choose ε.
 - **Train:** 2,590 queries, which supply APVP's evidence.
 
-The splits don't overlap. Model: `lightonai/colbertv2.0` through PyLate 1.6.0, with
+The splits don't overlap.
+
+**Second dataset.** A 1,000,000-document subset of BEIR HotpotQA (5.2M documents), with
+1,900 test and 1,000 dev queries stratified by how many of their relevant documents have
+training queries, and all 34,752 training queries that touch the subset. Only APVP,
+Voronoi and full ColBERT are scored, and ε is chosen once, on dev at 0.25. Details:
+[`results/hotpotqa_1m/RESULTS.md`](results/hotpotqa_1m/RESULTS.md).
+
+Model: `lightonai/colbertv2.0` through PyLate 1.6.0, with
 32-token queries (with `[MASK]` augmentation) and documents of up to 300 tokens.
 
 ## Repository layout
@@ -95,22 +107,26 @@ The splits don't overlap. Model: `lightonai/colbertv2.0` through PyLate 1.6.0, w
 ```
 pruning/                  APVP, Voronoi and baseline pruning; encoding; its own scoring
   apvp/                   core.py (the algorithm), run.py (experiment runner), ...
-  tests/                  51 tests, including a line-by-line reference implementation check
+  tests/                  61 tests, including a line-by-line reference implementation check
   README.md               how the proposal's notation maps to the code
 eval/                     method-agnostic evaluation pipeline
   evalkit/                shared library: config, validation, scoring, metrics, analysis
   adapters/export_apvp.py converts pruning/'s encoding caches to eval's embeddings format
   make_baselines.py, score.py, evaluate.py, analyze.py
   scripts/                check_embeddings.py, make_demo_corpus.py (lexical stand-in corpus)
-  configs/                nfcorpus.yaml (used), scifact.yaml (template)
+  configs/                nfcorpus.yaml, hotpotqa_1m.yaml, hotpotqa_pilot.yaml (used); scifact.yaml (template)
   tests/                  140 tests on a tiny synthetic dataset
 scripts/
   reproduce_nfcorpus.sh   download → prune → select ε → import → eval → cross-check → figures
+  reproduce_hotpotqa.sh   download → build subset → prune → select ε → prune → import → score → ...
+  submit_hotpotqa_grace.sh  the HotpotQA run as chained Slurm jobs on Grace
+  build_hotpotqa_subset.py  stratified, evidence-preserving, nested subset of a BEIR dataset
   make_splits.py          query split files from BEIR qrels
   select_epsilon.py       dev-only ε choice
   crosscheck_apvp.py      eval vs pruning/'s own test nDCG@10
   make_report.py          figures and the evidence-coverage table
 results/nfcorpus/         summary.csv, per_query.csv, RESULTS.md, figures/
+results/hotpotqa_1m/      the same, plus the subset manifest, sampled query IDs, ε choice, cross-check
 docs/                     epsilon_selection.md, running_on_grace.md
 requirements.txt          every package, pinned
 ```
@@ -263,6 +279,42 @@ python scripts/make_report.py --config eval/configs/nfcorpus.yaml \
 15 minutes once encoding was cached, and stage 5 about 15 minutes on 4 CPU cores. See
 [`docs/running_on_grace.md`](docs/running_on_grace.md) for a full timing breakdown.
 
+### HotpotQA
+
+`scripts/reproduce_hotpotqa.sh` runs the same pipeline on a HotpotQA subset. `SUBSET=1m`
+is the reported run (1,900 test, 1,000 dev, 1M documents); `SUBSET=pilot` (200 test, 100
+dev, 20K documents) runs end to end in under 30 minutes on one GPU.
+
+```bash
+SUBSET=pilot bash scripts/reproduce_hotpotqa.sh                      # every stage
+SUBSET=1m bash scripts/reproduce_hotpotqa.sh download build          # named stages only
+```
+
+Stages: `download`, `build` (the subset), `prune-select` (Voronoi and APVP at 0.25 with
+ε ∈ {0.05, 0.1, 0.2}, dev only), `select`, `prune-final` (the chosen ε, every ratio, dev
+and test), `import`, `score`, `evaluate`, `crosscheck`, `figures`. Outputs go under
+`$WORK_DIR` (default `$SCRATCH/hotpotqa-work`).
+
+The 1M run takes about 13 hours, most of it exact CPU scoring, so on Grace use
+`scripts/submit_hotpotqa_grace.sh`, which submits the stages as chained Slurm jobs with
+the scoring split into parallel jobs ([`docs/running_on_grace.md`](docs/running_on_grace.md)).
+Scoring the unpruned model must finish before any pruned method is scored.
+
+**The subset** (`scripts/build_hotpotqa_subset.py`, seed 0) is deterministic:
+- Test and dev queries are sampled separately, stratified by how many of their relevant
+  documents have training evidence.
+- The documents are every relevant document of those queries, then the rest of the corpus
+  in one fixed random order until the size is reached, so a smaller subset is a prefix of
+  a larger one.
+- Every training query with a relevant document in the subset is kept, so each kept
+  document has exactly the training queries it has in the full dataset.
+- The build stops unless that holds, the strata are within one query of their shares,
+  the random documents' evidence share is within 0.5 points of the full corpus's, and no
+  sampled query lost a relevant document.
+
+A rebuilt subset must match the ID digests in
+[`results/hotpotqa_1m/subset_manifest.json`](results/hotpotqa_1m/subset_manifest.json).
+
 ## Configuration
 
 `eval/configs/nfcorpus.yaml` holds every setting the eval pipeline uses.
@@ -361,6 +413,8 @@ pair_reversal_rate, unjudged_frac@10`.
 
 ## Results
 
+### NFCorpus
+
 Full write-up: [`results/nfcorpus/RESULTS.md`](results/nfcorpus/RESULTS.md). Raw numbers:
 `results/nfcorpus/summary.csv` and `per_query.csv`.
 
@@ -418,12 +472,54 @@ done:
 - So there is no uncovered group to compare against.
 - Details: [`results/nfcorpus/evidence_coverage.md`](results/nfcorpus/evidence_coverage.md).
 
+### HotpotQA 1M
+
+Full write-up: [`results/hotpotqa_1m/RESULTS.md`](results/hotpotqa_1m/RESULTS.md).
+
+**Primary comparison:** APVP vs Voronoi at 0.25, nDCG@10, 1,900 test queries.
+
+| | nDCG@10 |
+|---|---|
+| Full ColBERT | 0.7725 |
+| Voronoi, 25% of tokens | 0.7077 |
+| APVP, 25% of tokens | 0.7388 |
+| **APVP − Voronoi** | **+0.0311, 95% CI [+0.0239, +0.0380]**; 426 wins / 206 losses / 1,268 ties |
+
+**All budgets (exploratory).**
+
+| keep ratio | 0.03 | 0.05 | 0.1 | 0.15 | 0.25 | 0.5 | 0.75 |
+|---|---|---|---|---|---|---|---|
+| Voronoi nDCG@10 | 0.2113 | 0.3269 | 0.5125 | 0.6145 | 0.7077 | 0.7665 | 0.7723 |
+| APVP nDCG@10 | 0.3472 | 0.4464 | 0.5917 | 0.6637 | 0.7388 | 0.7777 | 0.7741 |
+| nDCG@10 difference | +0.1360 | +0.1195 | +0.0791 | +0.0492 | +0.0311 | +0.0112 | +0.0018 |
+
+Every difference has a 95% CI above zero.
+
+![nDCG@10 vs keep ratio, HotpotQA](results/hotpotqa_1m/figures/ndcg_vs_budget.png)
+
+**Where the gain comes from.** At 0.25, queries with a relevant document that has
+training queries (1,519) gain **+0.041 [+0.032, +0.049]**; the 381 queries without any
+lose **−0.007 [−0.011, −0.003]** (3 wins, 34 losses). APVP prunes those queries' relevant
+documents exactly as Voronoi does, so their loss comes from documents *with* training
+queries ranking higher. In HotpotQA a document relevant to a training question is much
+more likely to be relevant to a test question (59.5% of test-relevant documents vs 2.2%
+of the corpus), so part of APVP's gain is that prior, not better token choice. Details:
+[`results/hotpotqa_1m/evidence_coverage.md`](results/hotpotqa_1m/evidence_coverage.md).
+
+**Two scorers agree** within 0.0001 nDCG@10 for every method and budget
+([`results/hotpotqa_1m/crosscheck.md`](results/hotpotqa_1m/crosscheck.md)).
+
 ## Limitations
 
-- **One dataset.** NFCorpus is small and medical, with very dense training judgments, so
-  APVP's mechanism is active for almost every document. These results don't show how
-  APVP behaves where most documents have no training queries.
-- **323 test queries.** That's enough for large effects, but not for differences of a
+- **Two datasets at the extremes.** NFCorpus has training queries for almost every
+  document; HotpotQA for 2% of them, but for 60% of the documents its test queries need.
+  Neither tests the case where relevant documents rarely have training queries, which is
+  where APVP's gain would be smallest.
+- **The HotpotQA gain includes a prior.** APVP favours documents with training queries,
+  and in HotpotQA those are disproportionately relevant (see Results).
+- **HotpotQA is a 1M-document subset** of 5.2M, and only APVP, Voronoi and full ColBERT
+  were scored on it.
+- **323 NFCorpus test queries.** That's enough for large effects, but not for differences of a
   few thousandths of nDCG, which is the size of every APVP-vs-Voronoi difference here.
 - **Token pooling isn't graded.** It merges vectors, so there is no keep-file for the
   eval pipeline to score.
@@ -436,7 +532,7 @@ done:
 ## Tests
 
 ```bash
-(cd pruning && python -m pytest -q tests)    # 51 tests: algorithm vs reference implementation, baselines, encoding stub
+(cd pruning && python -m pytest -q tests)    # 61 tests: algorithm vs reference implementation, baselines, encoding stub, HotpotQA subset and scorer
 (cd eval && python -m pytest -q)             # 140 tests: every metric and validation rule, end-to-end on synthetic data
 ruff check . && ruff format --check .        # eval/ and scripts/ (pruning/ keeps its original style)
 ```

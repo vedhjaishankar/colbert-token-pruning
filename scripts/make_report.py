@@ -1,4 +1,4 @@
-"""Figures, evidence-coverage table and summary tables for the NFCorpus results.
+"""Figures, evidence-coverage table and summary tables for one dataset's results.
 
 Reads outputs that already exist; nothing is pruned or scored again:
   - eval's per_query.csv and summary.csv (results root from eval/configs/nfcorpus.yaml)
@@ -10,10 +10,13 @@ Reads outputs that already exist; nothing is pruned or scored again:
 Writes to --out-dir: figures/ndcg_vs_budget.{png,csv}, figures/reversals_vs_budget.{png,csv},
 evidence_coverage.csv and evidence_coverage.md. Prints the Markdown tables RESULTS.md uses.
 Only budgets that have both an apvp and a voronoi run are used, so a partial
-reproduction (e.g. KEEP_RATIOS=0.25) works.
+reproduction (e.g. KEEP_RATIOS=0.25) works. Methods without runs (e.g. the baselines,
+which the HotpotQA run does not score) are left out of the figures and tables.
 
     python scripts/make_report.py --config eval/configs/nfcorpus.yaml \
         --apvp-per-query $WORK_DIR/apvp_out/per_query.npz --out-dir $WORK_DIR/results/nfcorpus
+    python scripts/make_report.py --config eval/configs/hotpotqa_1m.yaml --label "HotpotQA 1M" \
+        --apvp-per-query $WORK_DIR/hotpotqa_1m/apvp_out/per_query.npz --out-dir results/hotpotqa_1m
 """
 
 import argparse
@@ -57,6 +60,11 @@ def per_query_table(per_query: pd.DataFrame, metric: str) -> pd.DataFrame:
     return wide
 
 
+def present(wide: pd.DataFrame, budgets) -> list[tuple[str, str, str, str]]:
+    """The SERIES entries with a run at every plotted budget."""
+    return [s for s in SERIES if all((s[0], str(b)) in wide for b in budgets)]
+
+
 def mean_with_ci(values: np.ndarray, samples: int, seed: int) -> tuple[float, float, float]:
     """Mean of per-query values with eval's percentile bootstrap CI (queries resampled)."""
     low, high = paired_bootstrap_ci(values, samples, seed)
@@ -71,6 +79,7 @@ def plot_metric(
     path: Path,
     cfg,
     budget_labels,
+    label: str,
 ) -> None:
     """Line per method over keep ratio (log x) with bootstrap 95% CI bands; full as dashed.
 
@@ -81,7 +90,7 @@ def plot_metric(
     samples, seed = cfg.analysis.bootstrap_samples, cfg.analysis.seed
     fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=200)
     plotted = []
-    for method, name, color, marker in SERIES:
+    for method, name, color, marker in present(wide, budgets):
         stats = [mean_with_ci(wide[(method, str(b))].to_numpy(), samples, seed) for b in budgets]
         mean, low, high = (np.array(col) for col in zip(*stats, strict=True))
         plotted += [
@@ -144,7 +153,7 @@ def plot_metric(
     fig.text(
         0.01,
         0.01,
-        f"NFCorpus test, {len(wide)} queries. Bands: 95% bootstrap CI of each "
+        f"{label} test, {len(wide)} queries. Bands: 95% bootstrap CI of each "
         f"method's mean ({samples} resamples, seed {seed}).\nOverlapping bands are not the "
         "paired APVP-Voronoi test (see the paired-difference tables).",
         fontsize=7,
@@ -221,14 +230,16 @@ def fmt_ci(row: pd.Series) -> tuple[str, str, str]:
     )
 
 
-def coverage_markdown(breakdown: pd.DataFrame, evfrac: pd.Series, cfg, corpus: dict) -> str:
+def coverage_markdown(
+    breakdown: pd.DataFrame, evfrac: pd.Series, cfg, corpus: dict, label: str
+) -> str:
     """The exploratory note and table saved as evidence_coverage.md."""
     n = len(evfrac)
     a = cfg.analysis
     n_all = int((evfrac == 1).sum())
     n_partial = int(((evfrac > 0) & (evfrac < 1)).sum())
     lines = [
-        "# Evidence-coverage breakdown, NFCorpus test (exploratory)",
+        f"# Evidence-coverage breakdown, {label} test (exploratory)",
         "",
         "**Exploratory.** Not pre-registered; no correction for multiple comparisons.",
         "",
@@ -238,19 +249,39 @@ def coverage_markdown(breakdown: pd.DataFrame, evfrac: pd.Series, cfg, corpus: d
         "relevant documents with evidence). Differences are eval's test nDCG@10, APVP − Voronoi,",
         f"with eval's paired bootstrap ({a.bootstrap_samples} resamples, seed {a.seed}) and",
         f"win/loss/tie (tie tolerance {a.tie_tolerance:g}).",
-        "",
-        f"**The split is degenerate on NFCorpus.** {int((evfrac > 0).sum())} of {n} test queries",
-        f"are covered and {int((evfrac == 0).sum())} are not, so the covered group is the whole",
-        "test set and the uncovered group has nothing to measure. The training qrels touch",
+    ]
+    n_cov, n_unc = int((evfrac > 0).sum()), int((evfrac == 0).sum())
+    corpus_line = (
         f"{corpus['frac_corpus_with_evidence']:.1%} of the corpus "
-        f"({corpus['n_docs_with_train_evidence']:,} of {corpus['n_docs_corpus']:,} documents),",
-        "which leaves almost no room for uncovered queries.",
-        "",
-        "As a supplementary cut (the only non-empty contrast available):",
-        f"queries where **every** relevant document has evidence ({n_all}) vs",
-        f"those where **some** relevant document lacks it ({n_partial}; lowest coverage",
-        f"{evfrac[evfrac < 1].min():.2f}). {n_partial} queries is far too few to read",
-        "anything into; their intervals are reported only for completeness.",
+        f"({corpus['n_docs_with_train_evidence']:,} of {corpus['n_docs_corpus']:,} documents),"
+    )
+    if n_unc == 0:
+        lines += [
+            "",
+            f"**The split is degenerate on {label}.** {n_cov} of {n} test queries",
+            f"are covered and {n_unc} are not, so the covered group is the whole",
+            "test set and the uncovered group has nothing to measure. The training qrels touch",
+            corpus_line,
+            "which leaves almost no room for uncovered queries.",
+            "",
+            "As a supplementary cut (the only non-empty contrast available):",
+            f"queries where **every** relevant document has evidence ({n_all}) vs",
+            f"those where **some** relevant document lacks it ({n_partial}; lowest coverage",
+            f"{evfrac[evfrac < 1].min():.2f}). {n_partial} queries is far too few to read",
+            "anything into; their intervals are reported only for completeness.",
+        ]
+    else:
+        lines += [
+            "",
+            f"{n_cov} of {n} test queries are covered and {n_unc} are not. The training qrels",
+            f"touch {corpus_line}",
+            "so APVP prunes most documents exactly as Voronoi does (P = {}). An uncovered query's",
+            "relevant documents are pruned identically by both methods; any difference for it",
+            "comes from how *other* documents, the ones with evidence, now rank. The",
+            "supplementary rows split the covered group into queries where every relevant",
+            f"document has evidence ({n_all}) and where only some do ({n_partial}).",
+        ]
+    lines += [
         "",
         "| budget | group | queries | APVP − Voronoi | 95% CI | wins / losses / ties |",
         "|---|---|---|---|---|---|",
@@ -260,16 +291,24 @@ def coverage_markdown(breakdown: pd.DataFrame, evfrac: pd.Series, cfg, corpus: d
             continue
         d, ci, wlt = fmt_ci(row)
         lines.append(f"| {row.budget} | {row.group} | {row.n_queries} | {d} | {ci} | {wlt} |")
-    lines += [
-        "",
-        "The covered-group rows equal the overall comparison in `summary.md` (checked by",
-        "`scripts/make_report.py`, which stops if they differ).",
-        "",
-    ]
+    if n_unc == 0:
+        lines += [
+            "",
+            "The covered-group rows equal the overall comparison in `summary.md` (checked by",
+            "`scripts/make_report.py`, which stops if they differ).",
+            "",
+        ]
+    else:
+        lines += [
+            "",
+            "The same computation over all test queries reproduces the overall comparison in",
+            "`summary.csv` exactly (checked by `scripts/make_report.py`, which stops if not).",
+            "",
+        ]
     return "\n".join(lines)
 
 
-def results_tables(summary: pd.DataFrame, budgets: tuple[str, ...]) -> str:
+def results_tables(summary: pd.DataFrame, budgets) -> str:
     """Wide Markdown tables of nDCG@10, retention and reversal rate for RESULTS.md."""
     methods = [
         ("apvp", "APVP"),
@@ -278,6 +317,7 @@ def results_tables(summary: pd.DataFrame, budgets: tuple[str, ...]) -> str:
         ("idf", "IDF"),
     ]
     methods += [(s, f"random, seed {s[-1]}") for s in RANDOM_SEEDS]
+    methods = [(m, name) for m, name in methods if (summary.method == m).any()]
     full = summary[summary.method == "full"].iloc[0]
     blocks = []
     for column, title, digits in [
@@ -303,6 +343,7 @@ def main() -> int:
     parser.add_argument("--config", required=True)
     parser.add_argument("--apvp-per-query", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--label", default="NFCorpus", help="dataset name in titles and notes")
     args = parser.parse_args()
     out_dir = args.out_dir
     cfg = load_config_or_exit(args.config)
@@ -330,25 +371,29 @@ def main() -> int:
         ndcg,
         "ndcg@10",
         "nDCG@10 (higher is better)",
-        "nDCG@10 vs keep ratio, NFCorpus test",
+        f"nDCG@10 vs keep ratio, {args.label} test",
         out_dir / "figures/ndcg_vs_budget.png",
         cfg,
         budgets,
+        args.label,
     )
     plot_metric(
         reversals,
         "pair_reversal_rate",
         "pair reversal rate vs full (lower is better)",
-        "Pair reversal rate vs keep ratio, NFCorpus test",
+        f"Pair reversal rate vs keep ratio, {args.label} test",
         out_dir / "figures/reversals_vs_budget.png",
         cfg,
         budgets,
+        args.label,
     )
 
     breakdown = coverage_breakdown(ndcg, evfrac, cfg, budgets)
     check_against_summary(breakdown, summary)
     breakdown.to_csv(out_dir / "evidence_coverage.csv", index=False, float_format="%.6f")
-    (out_dir / "evidence_coverage.md").write_text(coverage_markdown(breakdown, evfrac, cfg, corpus))
+    (out_dir / "evidence_coverage.md").write_text(
+        coverage_markdown(breakdown, evfrac, cfg, corpus, args.label)
+    )
     print(results_tables(summary, budgets))
     print(
         f"coverage: any={int((evfrac > 0).sum())} none={int((evfrac == 0).sum())} "
