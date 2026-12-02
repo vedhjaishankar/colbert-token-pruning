@@ -24,12 +24,17 @@ mkdir -p "$LOGS"
 RUN="cd '$REPO' && export SUBSET='$SUBSET' PYTHON='$PYTHON' WORK_DIR='$WORK_DIR' && bash scripts/reproduce_hotpotqa.sh"
 
 submit() {  # submit <name> <dependency or ""> <sbatch options...> -- <command>
+    # Grace's sbatch is a wrapper that re-splits its arguments on spaces, so --wrap
+    # can't be used: each job's command goes into a small script file instead.
     local name="$1" dep="$2"; shift 2
     local opts=()
     while [ "$1" != "--" ]; do opts+=("$1"); shift; done
     shift
+    local script="$LOGS/$name.sbatch"
+    printf '#!/bin/bash\nset -euo pipefail\n%s\n' "$*" > "$script"
     sbatch --parsable --job-name="hq-$SUBSET-$name" --ntasks=1 --output="$LOGS/$name-%A_%a.log" \
-        ${dep:+--dependency=afterok:$dep --kill-on-invalid-dep=yes} "${opts[@]}" --wrap="$*"
+        ${dep:+--dependency=afterok:$dep --kill-on-invalid-dep=yes} "${opts[@]}" "$script" \
+        | grep -oE '^[0-9]+' | head -1
 }
 
 build=$(submit build "" --partition=short --cpus-per-task=4 --mem=64G --time=01:30:00 -- "$RUN build")
@@ -38,7 +43,6 @@ gpu=$(submit gpu "$build" --partition=gpu --gres=gpu:a100:1 --cpus-per-task=16 -
 full=$(submit score-full "$gpu" --partition=medium --cpus-per-task=8 --mem=96G --time=16:00:00 \
     -- "export METHOD=full BUDGET=1.0 && $RUN score")
 # array task -> (method, keep ratio): 1-7 voronoi, 8-14 apvp, at 0.03 ... 0.75 in order.
-# --wrap runs /bin/sh, so this is POSIX shell (no arrays).
 PICK='i=$((SLURM_ARRAY_TASK_ID - 1)); METHOD=voronoi; if [ $i -ge 7 ]; then METHOD=apvp; i=$((i - 7)); fi;'
 PICK="$PICK"' BUDGET=$(echo 0.03 0.05 0.1 0.15 0.25 0.5 0.75 | cut -d" " -f$((i + 1))); export METHOD BUDGET'
 score=$(submit score "$full" --partition=medium --cpus-per-task=8 --mem=96G --time=16:00:00 \
