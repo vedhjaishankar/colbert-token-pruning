@@ -148,7 +148,7 @@ The code needs Python 3.11 on Linux x86_64. A GPU is advised for encoding; every
 else runs on CPU.
 
 ```bash
-git clone git@github.com:vedhjaishankar/colbert-token-pruning.git
+git clone https://github.com/vedhjaishankar/colbert-token-pruning.git
 cd colbert-token-pruning
 conda create -y -n colbert-pruning -c conda-forge python=3.11
 conda activate colbert-pruning
