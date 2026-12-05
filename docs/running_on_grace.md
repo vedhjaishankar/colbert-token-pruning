@@ -137,3 +137,34 @@ Two things the scripts handle that a hand-run would trip over:
   weights cached by `download`.
 - `score.py` needs the unpruned model's run before it scores any pruned method, so
   `score-full` runs before the array of pruned runs.
+
+## FiQA (full corpus)
+
+FiQA is small enough for two Slurm jobs. Download on the login node, then submit a GPU job
+and a CPU job that starts only if the GPU job succeeded. Grace's `sbatch` wrapper breaks
+`--wrap`, so each job is a small script file:
+
+```bash
+export WORK_DIR=$SCRATCH/fiqa-work
+PYTHON=$PY bash scripts/reproduce_fiqa.sh download        # ~1 min, 17 MB corpus
+
+cat > fiqa_gpu.sbatch <<EOS
+#!/bin/bash
+#SBATCH --job-name=fiqa-gpu --partition=gpu --gres=gpu:a100:1 --cpus-per-task=16 --mem=120G --time=06:00:00 --ntasks=1
+export WORK_DIR=$WORK_DIR PYTHON=$PY N_JOBS=16
+bash $PWD/scripts/reproduce_fiqa.sh prune-select select prune-final import
+EOS
+cat > fiqa_cpu.sbatch <<EOS
+#!/bin/bash
+#SBATCH --job-name=fiqa-cpu --partition=medium --cpus-per-task=16 --mem=96G --time=08:00:00 --ntasks=1
+export WORK_DIR=$WORK_DIR PYTHON=$PY
+bash $PWD/scripts/reproduce_fiqa.sh score evaluate crosscheck figures
+EOS
+gpu=$(sbatch fiqa_gpu.sbatch | grep -oE '[0-9]+' | head -1)
+sbatch --dependency=afterok:$gpu --kill-on-invalid-dep=yes fiqa_cpu.sbatch
+```
+
+**Timings and cost** (648 test queries, 500 dev, 57,638 documents, 7.3M vectors): the GPU
+job took 21 minutes (encoding, ε selection, final pruning at 7 ratios, import) and the
+CPU job 61 minutes (the unpruned model 9 minutes, the 14 pruned runs 2 to 7 minutes each,
+then evaluate, crosscheck and figures). About 40 SUs in all.

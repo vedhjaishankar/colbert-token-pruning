@@ -1,0 +1,36 @@
+# Dataset config for BEIR FiQA (full corpus, 57,638 documents), pruned by pruning/
+# (apvp; lightonai/colbertv2.0). Same settings as hotpotqa_1m.yaml. Every path is under
+# ${WORK_DIR} (scripts/reproduce_fiqa.sh sets it).
+dataset: fiqa
+
+paths:
+  embeddings: ${WORK_DIR}/embeddings/fiqa               # written by adapters/export_apvp.py
+  qrels: ${WORK_DIR}/data/fiqa/qrels/test.tsv
+  # Training is train + dev: apvp builds protection from train queries and picks eps on dev.
+  test_queries: ${WORK_DIR}/data/fiqa/splits/test_queries.txt
+  train_queries: ${WORK_DIR}/data/fiqa/splits/train_queries.txt
+  candidates: null          # null = score every document (exhaustive)
+  keeps: ${WORK_DIR}/keeps
+  runs: ${WORK_DIR}/runs
+  results: ${WORK_DIR}/results
+
+budgets: [0.03, 0.05, 0.1, 0.15, 0.25, 0.5, 0.75]
+
+budget_rule:
+  type: per_doc_fraction    # ceil(fraction x tokens), minimum 1 (same rule as pruning/apvp/run.py)
+  rounding: ceil
+  min_keep: 1
+
+scoring:
+  run_depth: 100
+  batch_size: 32
+  bytes_per_value: 2
+  sim_block_mb: 128         # memory/speed knob only; does not change results
+
+analysis:
+  reference_method: voronoi
+  # Pre-declared main test, as on NFCorpus; other budgets are exploratory.
+  primary: {method: apvp, reference: voronoi, budget: 0.25, metric: "ndcg@10"}
+  bootstrap_samples: 10000
+  seed: 0
+  tie_tolerance: 1.0e-9

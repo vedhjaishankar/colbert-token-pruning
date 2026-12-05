@@ -1,0 +1,16 @@
+method,budget,mean,ci_low,ci_high,metric,n_queries
+apvp,0.030000,0.431344,0.422394,0.440741,pair_reversal_rate,648
+apvp,0.050000,0.411866,0.402057,0.421880,pair_reversal_rate,648
+apvp,0.100000,0.376303,0.366974,0.385974,pair_reversal_rate,648
+apvp,0.150000,0.336626,0.327263,0.346194,pair_reversal_rate,648
+apvp,0.250000,0.260700,0.251886,0.269787,pair_reversal_rate,648
+apvp,0.500000,0.121639,0.115535,0.127915,pair_reversal_rate,648
+apvp,0.750000,0.032373,0.029629,0.035288,pair_reversal_rate,648
+voronoi,0.030000,0.417558,0.407922,0.427229,pair_reversal_rate,648
+voronoi,0.050000,0.403841,0.394307,0.413203,pair_reversal_rate,648
+voronoi,0.100000,0.370233,0.361111,0.379665,pair_reversal_rate,648
+voronoi,0.150000,0.338169,0.328567,0.347942,pair_reversal_rate,648
+voronoi,0.250000,0.262414,0.253429,0.271605,pair_reversal_rate,648
+voronoi,0.500000,0.123457,0.117215,0.129835,pair_reversal_rate,648
+voronoi,0.750000,0.034259,0.031413,0.037277,pair_reversal_rate,648
+full,1.000000,0.000000,,,pair_reversal_rate,648

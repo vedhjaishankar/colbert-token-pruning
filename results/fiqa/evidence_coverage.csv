@@ -1,0 +1,36 @@
+budget,group,n_queries,mean_diff,ci_low,ci_high,wins,losses,ties
+0.03,all test queries,648,-0.039703,-0.047941,-0.031484,16.000000,153.000000,479.000000
+0.03,any relevant doc has evidence,0,,,,,,
+0.03,no relevant doc has evidence,648,-0.039703,-0.047941,-0.031484,16.000000,153.000000,479.000000
+0.03,every relevant doc has evidence (supplementary),0,,,,,,
+0.03,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.05,all test queries,648,-0.031799,-0.038638,-0.025243,19.000000,153.000000,476.000000
+0.05,any relevant doc has evidence,0,,,,,,
+0.05,no relevant doc has evidence,648,-0.031799,-0.038638,-0.025243,19.000000,153.000000,476.000000
+0.05,every relevant doc has evidence (supplementary),0,,,,,,
+0.05,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.1,all test queries,648,-0.024181,-0.030493,-0.018166,32.000000,139.000000,477.000000
+0.1,any relevant doc has evidence,0,,,,,,
+0.1,no relevant doc has evidence,648,-0.024181,-0.030493,-0.018166,32.000000,139.000000,477.000000
+0.1,every relevant doc has evidence (supplementary),0,,,,,,
+0.1,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.15,all test queries,648,-0.018177,-0.023749,-0.012794,25.000000,131.000000,492.000000
+0.15,any relevant doc has evidence,0,,,,,,
+0.15,no relevant doc has evidence,648,-0.018177,-0.023749,-0.012794,25.000000,131.000000,492.000000
+0.15,every relevant doc has evidence (supplementary),0,,,,,,
+0.15,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.25,all test queries,648,-0.011888,-0.015762,-0.008255,13.000000,94.000000,541.000000
+0.25,any relevant doc has evidence,0,,,,,,
+0.25,no relevant doc has evidence,648,-0.011888,-0.015762,-0.008255,13.000000,94.000000,541.000000
+0.25,every relevant doc has evidence (supplementary),0,,,,,,
+0.25,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.5,all test queries,648,-0.006587,-0.009572,-0.003993,2.000000,57.000000,589.000000
+0.5,any relevant doc has evidence,0,,,,,,
+0.5,no relevant doc has evidence,648,-0.006587,-0.009572,-0.003993,2.000000,57.000000,589.000000
+0.5,every relevant doc has evidence (supplementary),0,,,,,,
+0.5,some relevant doc lacks evidence (supplementary),0,,,,,,
+0.75,all test queries,648,-0.000569,-0.001596,0.000007,2.000000,9.000000,637.000000
+0.75,any relevant doc has evidence,0,,,,,,
+0.75,no relevant doc has evidence,648,-0.000569,-0.001596,0.000007,2.000000,9.000000,637.000000
+0.75,every relevant doc has evidence (supplementary),0,,,,,,
+0.75,some relevant doc lacks evidence (supplementary),0,,,,,,

@@ -4,15 +4,19 @@ CSCE 670 group project. We prune ColBERTv2's per-token document vectors and ask 
 using training queries to decide *which* tokens to keep beats a strong query-agnostic
 method, Voronoi Pruning, at the same storage budget. Everything here (the pruning code,
 the evaluation pipeline, the exact commands, and the results) reproduces the reported
-numbers on BEIR NFCorpus and on a 1M-document subset of BEIR HotpotQA.
+numbers on BEIR NFCorpus, a 1M-document subset of BEIR HotpotQA, and BEIR FiQA.
 
-**Results in two lines,** APVP − Voronoi at 25% of tokens, nDCG@10:
+**Results in three lines,** APVP − Voronoi at 25% of tokens, nDCG@10:
 - **NFCorpus** (323 test queries, 98.8% of documents have training queries):
   **+0.0024, 95% CI [−0.0016, +0.0064]**. Inconclusive; both match full ColBERT.
 - **HotpotQA 1M** (1,900 test queries, 2.2% of documents have training queries):
   **+0.0311, 95% CI [+0.0239, +0.0380]**. APVP is better, at every budget, but the gain
   comes entirely from queries whose relevant documents had training queries, and queries
-  without them get slightly worse. See [Results](#results).
+  without them get slightly worse.
+- **FiQA** (648 test queries, 24.6% of documents have training queries but none of the
+  test-relevant ones): **−0.0119, 95% CI [−0.0158, −0.0083]**. APVP is worse, at every
+  budget: protecting documents that test queries don't need pushes the right answers
+  down. See [Results](#results).
 
 ## Contents
 
@@ -99,6 +103,11 @@ training queries, and all 34,752 training queries that touch the subset. Only AP
 Voronoi and full ColBERT are scored, and ε is chosen once, on dev at 0.25. Details:
 [`results/hotpotqa_1m/RESULTS.md`](results/hotpotqa_1m/RESULTS.md).
 
+**Third dataset.** The full BEIR FiQA corpus (57,638 documents; 648 test, 500 dev, 5,500
+training queries). No test-relevant document has a training query, so it measures what
+APVP's protection costs when it cannot help. Same settings and methods as HotpotQA.
+Details, and why we did not use SciFact: [`results/fiqa/RESULTS.md`](results/fiqa/RESULTS.md).
+
 Model: `lightonai/colbertv2.0` through PyLate 1.6.0, with
 32-token queries (with `[MASK]` augmentation) and documents of up to 300 tokens.
 
@@ -114,12 +123,13 @@ eval/                     method-agnostic evaluation pipeline
   adapters/export_apvp.py converts pruning/'s encoding caches to eval's embeddings format
   make_baselines.py, score.py, evaluate.py, analyze.py
   scripts/                check_embeddings.py, make_demo_corpus.py (lexical stand-in corpus)
-  configs/                nfcorpus.yaml, hotpotqa_1m.yaml, hotpotqa_pilot.yaml (used); scifact.yaml (template)
+  configs/                nfcorpus.yaml, hotpotqa_1m.yaml, hotpotqa_pilot.yaml, fiqa.yaml (used); scifact.yaml (template)
   tests/                  140 tests on a tiny synthetic dataset
 scripts/
   reproduce_nfcorpus.sh   download → prune → select ε → import → eval → cross-check → figures
   reproduce_hotpotqa.sh   download → build subset → prune → select ε → prune → import → score → ...
   submit_hotpotqa_grace.sh  the HotpotQA run as chained Slurm jobs on Grace
+  reproduce_fiqa.sh       download → prune → select ε → prune → import → score → evaluate → ...
   build_hotpotqa_subset.py  stratified, evidence-preserving, nested subset of a BEIR dataset
   make_splits.py          query split files from BEIR qrels
   select_epsilon.py       dev-only ε choice
@@ -127,6 +137,7 @@ scripts/
   make_report.py          figures and the evidence-coverage table
 results/nfcorpus/         summary.csv, per_query.csv, RESULTS.md, figures/
 results/hotpotqa_1m/      the same, plus the subset manifest, sampled query IDs, ε choice, cross-check
+results/fiqa/             the same, without a subset
 docs/                     epsilon_selection.md, running_on_grace.md
 requirements.txt          every package, pinned
 ```
@@ -314,6 +325,24 @@ Scoring the unpruned model must finish before any pruned method is scored.
 
 A rebuilt subset must match the ID digests in
 [`results/hotpotqa_1m/subset_manifest.json`](results/hotpotqa_1m/subset_manifest.json).
+
+### FiQA
+
+`scripts/reproduce_fiqa.sh` runs the HotpotQA pipeline on the full FiQA corpus (no subset
+to build). Stages: `download`, `prune-select`, `select`, `prune-final`, `import`, `score`,
+`evaluate`, `crosscheck`, `figures`. Outputs go under `$WORK_DIR` (default
+`$SCRATCH/fiqa-work`).
+
+```bash
+bash scripts/reproduce_fiqa.sh download        # on a machine with internet
+bash scripts/reproduce_fiqa.sh prune-select select prune-final import    # GPU, ~20 min on an A100
+bash scripts/reproduce_fiqa.sh score evaluate crosscheck figures         # CPU, ~1 h on 16 cores
+```
+
+The committed FiQA results were produced with these commands and settings, laid out under
+different paths. From a fresh clone, the CPU stages `select`, `evaluate`, `crosscheck`
+and `figures` were re-run on the saved outputs and reproduce `results/fiqa/` exactly. The
+GPU and scoring stages were not re-run.
 
 ## Configuration
 
@@ -509,16 +538,54 @@ of the corpus), so part of APVP's gain is that prior, not better token choice. D
 **Two scorers agree** within 0.0001 nDCG@10 for every method and budget
 ([`results/hotpotqa_1m/crosscheck.md`](results/hotpotqa_1m/crosscheck.md)).
 
+### FiQA
+
+Full write-up: [`results/fiqa/RESULTS.md`](results/fiqa/RESULTS.md).
+
+**Primary comparison:** APVP vs Voronoi at 0.25, nDCG@10, 648 test queries.
+
+| | nDCG@10 |
+|---|---|
+| Full ColBERT | 0.3580 |
+| Voronoi, 25% of tokens | 0.3295 |
+| APVP, 25% of tokens | 0.3176 |
+| **APVP − Voronoi** | **−0.0119, 95% CI [−0.0158, −0.0083]**; 13 wins / 94 losses / 541 ties |
+
+**All budgets (exploratory).**
+
+| keep ratio | 0.03 | 0.05 | 0.1 | 0.15 | 0.25 | 0.5 | 0.75 |
+|---|---|---|---|---|---|---|---|
+| Voronoi nDCG@10 | 0.1692 | 0.2085 | 0.2773 | 0.2999 | 0.3295 | 0.3525 | 0.3571 |
+| APVP nDCG@10 | 0.1295 | 0.1767 | 0.2531 | 0.2817 | 0.3176 | 0.3459 | 0.3565 |
+| nDCG@10 difference | −0.0397 | −0.0318 | −0.0242 | −0.0182 | −0.0119 | −0.0066 | −0.0006 |
+
+Every 95% CI is below zero up to 0.5; at 0.75 it reaches zero.
+
+![nDCG@10 vs keep ratio, FiQA](results/fiqa/figures/ndcg_vs_budget.png)
+
+**Why.** No FiQA test-relevant document has a training query, so APVP prunes them all
+exactly as Voronoi does. Its protected documents, a quarter of the corpus, then outrank
+them. On the training queries themselves APVP scores 0.4056 at 0.25, above the unpruned
+model's 0.3552. Together with HotpotQA's uncovered queries, this suggests much of the
+HotpotQA gain is a document prior.
+
+**Two scorers agree** within 0.0002 nDCG@10 for every method and budget
+([`results/fiqa/crosscheck.md`](results/fiqa/crosscheck.md)).
+
 ## Limitations
 
-- **Two datasets at the extremes.** NFCorpus has training queries for almost every
-  document; HotpotQA for 2% of them, but for 60% of the documents its test queries need.
-  Neither tests the case where relevant documents rarely have training queries, which is
-  where APVP's gain would be smallest.
+- **One dataset per regime.** NFCorpus has training queries for almost every document;
+  HotpotQA for 2% of them, but for 60% of the documents its test queries need; FiQA for
+  25% of them, but for none of the documents its test queries need. We did not vary
+  coverage within a dataset.
 - **The HotpotQA gain includes a prior.** APVP favours documents with training queries,
-  and in HotpotQA those are disproportionately relevant (see Results).
-- **HotpotQA is a 1M-document subset** of 5.2M, and only APVP, Voronoi and full ColBERT
-  were scored on it.
+  and in HotpotQA those are disproportionately relevant. FiQA shows the cost of the same
+  prior when they are not (see Results).
+- **HotpotQA is a 1M-document subset** of 5.2M. On HotpotQA and FiQA only APVP, Voronoi
+  and full ColBERT were scored.
+- **SciFact was not used**: 300 test queries with about one relevant document each and no
+  dev split ([`results/fiqa/RESULTS.md`](results/fiqa/RESULTS.md) has the numbers for all
+  four BEIR datasets with training queries).
 - **323 NFCorpus test queries.** That's enough for large effects, but not for differences of a
   few thousandths of nDCG, which is the size of every APVP-vs-Voronoi difference here.
 - **Token pooling isn't graded.** It merges vectors, so there is no keep-file for the
