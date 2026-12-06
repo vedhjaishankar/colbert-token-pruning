@@ -1,6 +1,8 @@
 # Relevance-informed token pruning for ColBERT
 
-CSCE 670 group project. We prune ColBERTv2's per-token document vectors and ask whether
+This project was completed for [CSCE 670: Information Storage and Retrieval](https://yuzhang-teaching.github.io/CSCE670-F26.html) at Texas A&M University, Fall 2026.
+
+We prune ColBERTv2's per-token document vectors and ask whether
 using training queries to decide *which* tokens to keep beats a strong query-agnostic
 method, Voronoi Pruning, at the same storage budget. Everything here (the pruning code,
 the evaluation pipeline, the exact commands, and the results) reproduces the reported
